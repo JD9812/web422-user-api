@@ -69,14 +69,14 @@ app.post("/api/user/register", connectToDatabase, (req, res) => {
     });
 });
 
-app.post("/api/user/login", connectToDatabase, (req, res) => {
+app.post("/api/user/register", connectToDatabase, (req, res) => {
   userService
-    .checkUser(req.body)
-    .then((user) => {
-      res.json({ message: "login successful" });
+    .registerUser(req.body)
+    .then((message) => {
+      res.json({ message });
     })
-    .catch((msg) => {
-      res.status(422).json({ message: msg });
+    .catch((message) => {
+      res.status(422).json({ message });
     });
 });
 
