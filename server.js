@@ -30,7 +30,25 @@ passport.use(
 app.use(passport.initialize());
 const requireJwt = passport.authenticate("jwt", { session: false });
 
-app.post("/api/user/login", (req, res) => {
+let databaseConnection;
+
+async function connectToDatabase(req, res, next) {
+  try {
+    if (!databaseConnection) {
+      databaseConnection = userService.connect();
+    }
+
+    await databaseConnection;
+  } catch (error) {
+    databaseConnection = undefined;
+    console.error("MongoDB connection failed:", error.message);
+    return res.status(503).json({ message: "Database unavailable" });
+  }
+
+  next();
+}
+
+app.post("/api/user/register", connectToDatabase, (req, res) => {
   userService
     .checkUser(req.body)
     .then((user) => {
@@ -51,7 +69,7 @@ app.post("/api/user/login", (req, res) => {
     });
 });
 
-app.post("/api/user/login", (req, res) => {
+app.post("/api/user/login", connectToDatabase, (req, res) => {
   userService
     .checkUser(req.body)
     .then((user) => {
@@ -62,7 +80,7 @@ app.post("/api/user/login", (req, res) => {
     });
 });
 
-app.get("/api/user/favourites", requireJwt, (req, res) => {
+app.get("/api/user/favourites", requireJwt, connectToDatabase, (req, res) => {
   userService
     .getFavourites(req.user._id)
     .then((data) => {
@@ -73,36 +91,42 @@ app.get("/api/user/favourites", requireJwt, (req, res) => {
     });
 });
 
-app.put("/api/user/favourites/:id", requireJwt, (req, res) => {
-  userService
-    .addFavourite(req.user._id, req.params.id)
-    .then((data) => {
-      res.json(data);
-    })
-    .catch((msg) => {
-      res.status(422).json({ error: msg });
-    });
-});
+app.put(
+  "/api/user/favourites/:id",
+  requireJwt,
+  connectToDatabase,
+  (req, res) => {
+    userService
+      .addFavourite(req.user._id, req.params.id)
+      .then((data) => {
+        res.json(data);
+      })
+      .catch((msg) => {
+        res.status(422).json({ error: msg });
+      });
+  },
+);
 
-app.delete("/api/user/favourites/:id", requireJwt, (req, res) => {
-  userService
-    .removeFavourite(req.user._id, req.params.id)
-    .then((data) => {
-      res.json(data);
-    })
-    .catch((msg) => {
-      res.status(422).json({ error: msg });
-    });
-});
+app.delete(
+  "/api/user/favourites/:id",
+  requireJwt,
+  connectToDatabase,
+  (req, res) => {
+    userService
+      .removeFavourite(req.user._id, req.params.id)
+      .then((data) => {
+        res.json(data);
+      })
+      .catch((msg) => {
+        res.status(422).json({ error: msg });
+      });
+  },
+);
 
-userService
-  .connect()
-  .then(() => {
-    app.listen(HTTP_PORT, () => {
-      console.log("API listening on: " + HTTP_PORT);
-    });
-  })
-  .catch((err) => {
-    console.log("unable to start the server: " + err);
-    process.exit();
+module.exports = app;
+
+if (require.main === module && !process.env.VERCEL) {
+  app.listen(HTTP_PORT, () => {
+    console.log("API listening on: " + HTTP_PORT);
   });
+}
