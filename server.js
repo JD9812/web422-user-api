@@ -48,7 +48,7 @@ async function connectToDatabase(req, res, next) {
   next();
 }
 
-app.post("/api/user/register", connectToDatabase, (req, res) => {
+app.post("/api/user/login", connectToDatabase, (req, res) => {
   userService
     .checkUser(req.body)
     .then((user) => {
